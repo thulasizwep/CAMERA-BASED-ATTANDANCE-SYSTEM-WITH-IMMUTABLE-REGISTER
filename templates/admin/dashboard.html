@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1><i class="fas fa-tachometer-alt"></i> Admin Dashboard</h1>
+        <p class="text-muted">Welcome to the UKZN EECE Attendance System Admin Panel</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Statistics Cards -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title">{{ student_count }}</h4>
+                        <p class="card-text">Students</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-users fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="{{ url_for('add_student') }}">View Details</a>
+                <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title">{{ lecturer_count }}</h4>
+                        <p class="card-text">Lecturers</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-chalkboard-teacher fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="{{ url_for('manage_lecturers') }}">View Details</a>
+                <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title">{{ module_count }}</h4>
+                        <p class="card-text">Modules</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-book fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-dark stretched-link" href="{{ url_for('add_module') }}">View Details</a>
+                <div class="small text-dark"><i class="fas fa-angle-right"></i></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="card-title">{{ venue_count }}</h4>
+                        <p class="card-text">Venues</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-building fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="{{ url_for('view_venues') }}">View Details</a>
+                <div class="small text-white"><i class="fas fa-angle-right"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Quick Actions -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-rocket"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <a href="{{ url_for('add_student') }}" class="btn btn-outline-primary w-100 mb-2">
+                            <i class="fas fa-user-plus"></i> Add Student
+                        </a>
+                    </div>
+                    <div class="col-sm-6">
+                        <a href="{{ url_for('add_lecturer') }}" class="btn btn-outline-primary w-100 mb-2">
+                            <i class="fas fa-chalkboard-teacher"></i> Add Lecturer
+                        </a>
+                    </div>
+                    <div class="col-sm-6">
+                        <a href="{{ url_for('add_module') }}" class="btn btn-outline-primary w-100 mb-2">
+                            <i class="fas fa-book"></i> Add Module
+                        </a>
+                    </div>
+                    <div class="col-sm-6">
+                        <a href="{{ url_for('add_venue') }}" class="btn btn-outline-primary w-100 mb-2">
+                            <i class="fas fa-building"></i> Add Venue
+                        </a>
+                    </div>
+                    <div class="col-sm-6">
+                        <button id="trainBtn" class="btn btn-warning w-100 mb-2">
+                            <i class="fas fa-brain"></i> Train System
+                        </button>
+                    </div>
+                    <div class="col-sm-6">
+                        <a href="{{ url_for('test_system') }}" class="btn btn-info w-100 mb-2">
+                            <i class="fas fa-vial"></i> Test System
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- System Status -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Training Status:</strong>
+                    <span id="trainingStatus" class="badge bg-secondary">Loading...</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Database:</strong>
+                    <span class="badge bg-success">Connected</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Face Recognition:</strong>
+                    <span id="recognitionStatus" class="badge bg-secondary">Checking...</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Last Training:</strong>
+                    <span id="lastTraining" class="text-muted">Never</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Active Sessions:</strong>
+                    <span id="activeSessions" class="badge bg-secondary">Loading...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Activity -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-history"></i> Recent Activity</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Activity</th>
+                                <th>User</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="activityLog">
+                            <tr>
+                                <td colspan="4" class="text-center text-muted">Loading activity log...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Check training status
+    checkTrainingStatus();
+    
+    // Load activity log
+    loadActivityLog();
+    
+    // Load active sessions
+    loadActiveSessions();
+    
+    // Train system button
+    document.getElementById('trainBtn').addEventListener('click', function() {
+        const button = this;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Training...';
+        button.disabled = true;
+        
+        fetch('{{ url_for("train_system") }}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showAlert(data.message, 'success');
+                } else {
+                    showAlert(data.message, 'danger');
+                }
+                checkTrainingStatus();
+            })
+            .catch(error => {
+                showAlert('Error training system: ' + error, 'danger');
+            })
+            .finally(() => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+    });
+    
+    function checkTrainingStatus() {
+        fetch('{{ url_for("check_training") }}')
+            .then(response => response.json())
+            .then(data => {
+                const statusElement = document.getElementById('trainingStatus');
+                if (data.trained) {
+                    statusElement.className = 'badge bg-success';
+                    statusElement.textContent = `Trained (${data.trained_count}/${data.total_students} students)`;
+                } else {
+                    statusElement.className = 'badge bg-warning';
+                    statusElement.textContent = `Not Trained (${data.trained_count}/${data.total_students} students)`;
+                }
+                
+                // Update recognition status
+                const recognitionElement = document.getElementById('recognitionStatus');
+                if (data.trained && data.trained_count > 0) {
+                    recognitionElement.className = 'badge bg-success';
+                    recognitionElement.textContent = 'Ready';
+                } else {
+                    recognitionElement.className = 'badge bg-danger';
+                    recognitionElement.textContent = 'Not Ready';
+                }
+            })
+            .catch(error => {
+                console.error('Error checking training status:', error);
+            });
+    }
+    
+    function loadActivityLog() {
+        // Simulate loading activity log
+        setTimeout(() => {
+            document.getElementById('activityLog').innerHTML = `
+                <tr>
+                    <td>${new Date().toLocaleTimeString()}</td>
+                    <td>System Started</td>
+                    <td>System</td>
+                    <td>Attendance system initialized</td>
+                </tr>
+                <tr>
+                    <td>${new Date().toLocaleTimeString()}</td>
+                    <td>User Login</td>
+                    <td>{{ current_user.email }}</td>
+                    <td>Admin user logged in</td>
+                </tr>
+            `;
+        }, 1000);
+    }
+    
+    function loadActiveSessions() {
+        fetch('{{ url_for("get_active_sessions") }}')
+            .then(response => response.json())
+            .then(sessions => {
+                const element = document.getElementById('activeSessions');
+                element.className = 'badge ' + (sessions.length > 0 ? 'bg-warning' : 'bg-success');
+                element.textContent = sessions.length + ' active';
+            })
+            .catch(error => {
+                console.error('Error loading active sessions:', error);
+            });
+    }
+    
+    function showAlert(message, type) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.querySelector('.container').insertBefore(alertDiv, document.querySelector('.container').firstChild);
+        
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 5000);
+    }
+});
+</script>
+{% endblock %}

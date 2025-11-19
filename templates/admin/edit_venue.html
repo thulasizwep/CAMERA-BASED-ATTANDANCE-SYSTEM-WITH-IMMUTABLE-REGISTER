@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Venue - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-building"></i> Edit Venue</h2>
+        
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Venue Name</label>
+                        <input type="text" class="form-control" name="name" value="{{ venue[1] }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Capacity</label>
+                        <input type="number" class="form-control" name="capacity" min="1" value="{{ venue[2] }}" required>
+                    </div>
+                    
+                    <h5 class="mt-4 mb-3">Camera Configuration</h5>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 1 URL/Index</label>
+                        <input type="text" class="form-control" name="camera1_url" value="{{ venue[3] or '' }}" 
+                               placeholder="0 for webcam, 1,2 for external cameras, or IP camera URL">
+                        <div class="form-text">Use '0' for default webcam, numbers for external cameras, or full IP camera URL</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 2 URL/Index</label>
+                        <input type="text" class="form-control" name="camera2_url" value="{{ venue[4] or '' }}" 
+                               placeholder="Optional">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 3 URL/Index</label>
+                        <input type="text" class="form-control" name="camera3_url" value="{{ venue[5] or '' }}" 
+                               placeholder="Optional">
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('view_venues') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left"></i> Back to Venues
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Update Venue
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Venue Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Venue ID:</strong> {{ venue[0] }}</p>
+                        <p><strong>Status:</strong> 
+                            {% if venue[6] %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Created:</strong> {{ venue[7].strftime('%Y-%m-%d') if venue[7] }}</p>
+                        <p><strong>Last Updated:</strong> {{ venue[8].strftime('%Y-%m-%d %H:%M') if venue[8] else 'Never' }}</p>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <h6>Current Camera Setup:</h6>
+                    <ul class="list-unstyled">
+                        {% if venue[3] %}
+                        <li><i class="fas fa-camera text-success"></i> <strong>Camera 1:</strong> {{ venue[3] }}</li>
+                        {% endif %}
+                        {% if venue[4] %}
+                        <li><i class="fas fa-camera text-success"></i> <strong>Camera 2:</strong> {{ venue[4] }}</li>
+                        {% endif %}
+                        {% if venue[5] %}
+                        <li><i class="fas fa-camera text-success"></i> <strong>Camera 3:</strong> {{ venue[5] }}</li>
+                        {% endif %}
+                        {% if not venue[3] and not venue[4] and not venue[5] %}
+                        <li class="text-muted"><i class="fas fa-camera-slash"></i> No cameras configured</li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

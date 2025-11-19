@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Activity Log - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-history"></i> System Activity Log</h2>
+        
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Recent Activities</h5>
+            </div>
+            <div class="card-body">
+                {% if activities %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Table</th>
+                                <th>Record ID</th>
+                                <th>Details</th>
+                                <th>IP Address</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for activity in activities %}
+                            <tr>
+                                <td>{{ activity[9].strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>{{ activity[10] }}</td>
+                                <td>
+                                    {% if activity[2] == 'CREATE' %}
+                                    <span class="badge bg-success">CREATE</span>
+                                    {% elif activity[2] == 'UPDATE' %}
+                                    <span class="badge bg-warning">UPDATE</span>
+                                    {% elif activity[2] == 'DELETE' %}
+                                    <span class="badge bg-danger">DELETE</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ activity[2] }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ activity[3] }}</td>
+                                <td>{{ activity[4] }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-info" type="button" 
+                                            data-bs-toggle="collapse" data-bs-target="#details{{ activity[0] }}">
+                                        <i class="fas fa-eye"></i> View Details
+                                    </button>
+                                </td>
+                                <td>{{ activity[8] or 'N/A' }}</td>
+                            </tr>
+                            <tr class="collapse" id="details{{ activity[0] }}">
+                                <td colspan="7">
+                                    <div class="card card-body">
+                                        <div class="row">
+                                            {% if activity[5] %}
+                                            <div class="col-md-6">
+                                                <h6>Old Data:</h6>
+                                                <pre class="bg-light p-2"><code>{{ activity[5] | tojson(indent=2) }}</code></pre>
+                                            </div>
+                                            {% endif %}
+                                            {% if activity[6] %}
+                                            <div class="col-md-6">
+                                                <h6>New Data:</h6>
+                                                <pre class="bg-light p-2"><code>{{ activity[6] | tojson(indent=2) }}</code></pre>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="mt-2">
+                                            <small class="text-muted">
+                                                <strong>Digital Signature:</strong> {{ activity[7][:20] }}...
+                                            </small>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No activity records found.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> About Activity Log</h5>
+            </div>
+            <div class="card-body">
+                <p>The activity log provides an immutable record of all system changes with digital signatures for data integrity.</p>
+                <ul>
+                    <li><strong>CREATE</strong> - New records added to the system</li>
+                    <li><strong>UPDATE</strong> - Existing records modified</li>
+                    <li><strong>DELETE</strong> - Records removed or archived</li>
+                </ul>
+                <p class="text-muted small">
+                    <i class="fas fa-shield-alt"></i> All activities are digitally signed to prevent tampering and ensure data integrity.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh activity log every 30 seconds
+    setInterval(function() {
+        window.location.reload();
+    }, 30000);
+});
+</script>
+{% endblock %}

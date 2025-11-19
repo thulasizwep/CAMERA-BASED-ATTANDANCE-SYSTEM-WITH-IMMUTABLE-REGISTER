@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Add Lecturer - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <h2 class="mb-4"><i class="fas fa-chalkboard-teacher"></i> Add Lecturer</h2>
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">First Name</label>
+                                <input type="text" class="form-control" name="name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Surname</label>
+                                <input type="text" class="form-control" name="surname" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" name="email" required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Password</label>
+                                <input type="password" class="form-control" name="password" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" name="confirm_password" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Assign Modules</label>
+                        <div class="module-checkboxes">
+                            {% for module in modules %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="modules" value="{{ module[0] }}" id="module{{ module[0] }}">
+                                <label class="form-check-label" for="module{{ module[0] }}">
+                                    {{ module[1] }} ({{ module[2] }})
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Add Lecturer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <h2 class="mb-4">Registered Lecturers</h2>
+        <div class="card">
+            <div class="card-body">
+                {% if lecturers %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Modules</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lecturer in lecturers %}
+                            <tr>
+                                <td>{{ lecturer[2] }} {{ lecturer[3] }}</td>
+                                <td>{{ lecturer[4] }}</td>
+                                <td>
+                                    <span class="badge bg-primary">Assigned</span>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('delete_lecturer', lecturer_id=lecturer[0]) }}" class="btn btn-danger btn-sm" 
+                                       onclick="return confirm('Are you sure you want to delete this lecturer?')">
+                                        Delete
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No lecturers registered yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

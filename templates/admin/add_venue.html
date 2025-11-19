@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Add Venue - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <h2 class="mb-4"><i class="fas fa-building"></i> Add Venue</h2>
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Venue Name</label>
+                        <input type="text" class="form-control" name="name" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Capacity</label>
+                        <input type="number" class="form-control" name="capacity" min="1" required>
+                    </div>
+                    
+                    <h5 class="mt-4 mb-3">Camera Configuration</h5>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 1 URL/Index</label>
+                        <input type="text" class="form-control" name="camera1_url" placeholder="0 for webcam, 1,2 for external cameras, or IP camera URL">
+                        <div class="form-text">Use '0' for default webcam, numbers for external cameras, or full IP camera URL</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 2 URL/Index</label>
+                        <input type="text" class="form-control" name="camera2_url" placeholder="Optional">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Camera 3 URL/Index</label>
+                        <input type="text" class="form-control" name="camera3_url" placeholder="Optional">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Add Venue</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <h2 class="mb-4">Available Venues</h2>
+        <div class="card">
+            <div class="card-body">
+                {% if venues %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Capacity</th>
+                                <th>Cameras</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for venue in venues %}
+                            <tr>
+                                <td>{{ venue[1] }}</td>
+                                <td>{{ venue[2] }}</td>
+                                <td>
+                                    {% set camera_count = [venue[3], venue[4], venue[5]]|select|list|length %}
+                                    <span class="badge bg-info">{{ camera_count }}/3</span>
+                                </td>
+                                <td>
+                                    {% if venue[6] %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('view_venues') }}" class="btn btn-info btn-sm">View</a>
+                                    <a href="{{ url_for('delete_venue', venue_id=venue[0]) }}" class="btn btn-danger btn-sm" 
+                                       onclick="return confirm('Are you sure you want to archive this venue? All records will be preserved.')">
+                                        Archive
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No venues added yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

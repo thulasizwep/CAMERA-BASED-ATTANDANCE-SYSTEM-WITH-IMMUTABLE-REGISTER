@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Add Student - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <h2 class="mb-4"><i class="fas fa-user-plus"></i> Add Student</h2>
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">First Name</label>
+                                <input type="text" class="form-control" name="name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Surname</label>
+                                <input type="text" class="form-control" name="surname" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Student Number</label>
+                        <input type="text" class="form-control" name="student_number" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" name="email" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Select Modules</label>
+                        <div class="module-checkboxes">
+                            {% for module in modules %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="modules" value="{{ module[0] }}" id="module{{ module[0] }}">
+                                <label class="form-check-label" for="module{{ module[0] }}">
+                                    {{ module[1] }} ({{ module[2] }}) - DP: {{ module[3] }}%
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Student Images (15+ images recommended)</label>
+                        <input type="file" class="form-control" name="images" multiple accept="image/*" required>
+                        <div class="form-text">Upload multiple images of the student for better recognition accuracy</div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-user-plus"></i> Add Student
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <h2 class="mb-4">Registered Students</h2>
+        <div class="card">
+            <div class="card-body">
+                {% if students %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Student No</th>
+                                <th>Email</th>
+                                <th>Trained</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for student in students %}
+                            <tr>
+                                <td>{{ student[1] }} {{ student[2] }}</td>
+                                <td>{{ student[3] }}</td>
+                                <td>{{ student[4] }}</td>
+                                <td>
+                                    {% if student[5] %}
+                                    <span class="badge bg-success">Yes</span>
+                                    {% else %}
+                                    <span class="badge bg-warning">No</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if student[6] %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+    <a href="{{ url_for('edit_student', student_id=student[0]) }}" class="btn btn-warning btn-sm">
+        <i class="fas fa-edit"></i> Edit
+    </a>
+</td>
+                                <td>
+                                    <a href="{{ url_for('delete_student', student_id=student[0]) }}" class="btn btn-danger btn-sm" 
+                                       onclick="return confirm('Are you sure you want to archive this student? Attendance records will be preserved.')">
+                                        <i class="fas fa-archive"></i> Archive
+                                    </a>
+                                </td>
+                                <td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No students registered yet.</p>
+                {% endif %}
+                
+                <div class="mt-3">
+                    <strong>Training Status:</strong>
+                    <span id="trainingStatus" class="badge bg-secondary">Loading...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    checkTrainingStatus();
+    
+    function checkTrainingStatus() {
+        fetch('{{ url_for("check_training") }}')
+            .then(response => response.json())
+            .then(data => {
+                const statusElement = document.getElementById('trainingStatus');
+                if (data.trained) {
+                    statusElement.className = 'badge bg-success';
+                    statusElement.textContent = `Trained (${data.trained_count}/${data.total_students} students)`;
+                } else {
+                    statusElement.className = 'badge bg-warning';
+                    statusElement.textContent = `Not Trained (${data.trained_count}/${data.total_students} students)`;
+                }
+            })
+            .catch(error => {
+                console.error('Error checking training status:', error);
+            });
+    }
+});
+</script>
+{% endblock %}

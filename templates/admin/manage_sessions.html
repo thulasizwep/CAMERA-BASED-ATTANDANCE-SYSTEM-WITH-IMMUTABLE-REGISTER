@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Sessions - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-calendar-alt"></i> Manage Attendance Sessions</h2>
+        
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">All Sessions</h5>
+            </div>
+            <div class="card-body">
+                {% if sessions %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Module</th>
+                                <th>Venue</th>
+                                <th>Lecturer</th>
+                                <th>Start Time</th>
+                                <th>Attendance</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for session in sessions %}
+                            <tr>
+                                <td>{{ session[1] }}</td>
+                                <td>{{ session[2] }}</td>
+                                <td>{{ session[3] }}</td>
+                                <td>{{ session[4].strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <span class="badge bg-info">{{ session[6] }} students</span>
+                                </td>
+                                <td>
+                                    {% if session[5] %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Ended</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if session[5] %}
+                                    <a href="{{ url_for('force_stop_session', session_id=session[0]) }}" 
+                                       class="btn btn-warning btn-sm"
+                                       onclick="return confirm('Are you sure you want to force stop this session?')">
+                                        <i class="fas fa-stop"></i> Force Stop
+                                    </a>
+                                    {% else %}
+                                    <span class="text-muted">No actions</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No sessions found.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">Active Sessions Monitor</h5>
+            </div>
+            <div class="card-body">
+                <div id="activeSessionsList">
+                    <p class="text-muted">Loading active sessions...</p>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="loadActiveSessions()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadActiveSessions() {
+    fetch('/api/get_active_sessions')
+        .then(response => response.json())
+        .then(sessions => {
+            const container = document.getElementById('activeSessionsList');
+            
+            if (sessions.length === 0) {
+                container.innerHTML = '<p class="text-muted">No active sessions.</p>';
+                return;
+            }
+            
+            let html = '<div class="list-group">';
+            sessions.forEach(session => {
+                html += `
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">${session.module} - ${session.venue}</h6>
+                            <span class="badge bg-success">Active</span>
+                        </div>
+                        <p class="mb-1">Started: ${session.start_time}</p>
+                        <small>Session ID: ${session.id}</small>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            
+            container.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error loading active sessions:', error);
+            document.getElementById('activeSessionsList').innerHTML = 
+                '<p class="text-danger">Error loading active sessions</p>';
+        });
+}
+
+// Load active sessions on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadActiveSessions();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% block title %}Test System - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-vial"></i> Test Face Recognition System</h2>
+        
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Training Status:</strong>
+                        <span id="trainingStatus" class="badge bg-secondary">Loading...</span>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Recognition Ready:</strong>
+                        <span id="recognitionStatus" class="badge bg-secondary">Loading...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="camera-preview mb-3">
+                            <video id="video" width="100%" height="300" autoplay muted playsinline></video>
+                            <canvas id="canvas" style="display: none;"></canvas>
+                        </div>
+                        <button id="startCamera" class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-play"></i> Start Camera
+                        </button>
+                        <button id="captureBtn" class="btn btn-primary w-100 mb-2" disabled>
+                            <i class="fas fa-camera"></i> Capture & Recognize
+                        </button>
+                        <button id="stopCamera" class="btn btn-danger w-100" disabled>
+                            <i class="fas fa-stop"></i> Stop Camera
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <div id="recognitionResults" class="p-3 border rounded" style="min-height: 300px;">
+                            <p class="text-muted text-center">Recognition results will appear here</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <h5>Test Instructions:</h5>
+                    <ol class="text-muted">
+                        <li>Click "Start Camera" to begin</li>
+                        <li>Position yourself in front of the camera</li>
+                        <li>Click "Capture & Recognize" to test recognition</li>
+                        <li>Results will show recognized students with confidence scores</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let videoStream = null;
+let video = null;
+let canvas = null;
+let ctx = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    video = document.getElementById('video');
+    canvas = document.getElementById('canvas');
+    ctx = canvas.getContext('2d');
+    
+    checkTrainingStatus();
+    
+    document.getElementById('startCamera').addEventListener('click', startCamera);
+    document.getElementById('stopCamera').addEventListener('click', stopCamera);
+    document.getElementById('captureBtn').addEventListener('click', captureAndRecognize);
+});
+
+function checkTrainingStatus() {
+    fetch('{{ url_for("check_training") }}')
+        .then(response => response.json())
+        .then(data => {
+            const trainingElement = document.getElementById('trainingStatus');
+            const recognitionElement = document.getElementById('recognitionStatus');
+            
+            if (data.trained) {
+                trainingElement.className = 'badge bg-success';
+                trainingElement.textContent = `Trained (${data.trained_count}/${data.total_students})`;
+                
+                recognitionElement.className = 'badge bg-success';
+                recognitionElement.textContent = 'Ready';
+            } else {
+                trainingElement.className = 'badge bg-warning';
+                trainingElement.textContent = `Not Trained (${data.trained_count}/${data.total_students})`;
+                
+                recognitionElement.className = 'badge bg-danger';
+                recognitionElement.textContent = 'Not Ready';
+            }
+        })
+        .catch(error => {
+            console.error('Error checking training status:', error);
+        });
+}
+
+async function startCamera() {
+    try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                width: { ideal: 640 },
+                height: { ideal: 480 },
+                facingMode: 'user'
+            } 
+        });
+        
+        video.srcObject = videoStream;
+        
+        video.onloadedmetadata = function() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+        };
+        
+        document.getElementById('startCamera').disabled = true;
+        document.getElementById('stopCamera').disabled = false;
+        document.getElementById('captureBtn').disabled = false;
+        
+    } catch (error) {
+        console.error('Error accessing camera:', error);
+        alert('Error accessing camera: ' + error.message);
+    }
+}
+
+function stopCamera() {
+    if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+    }
+    
+    document.getElementById('startCamera').disabled = false;
+    document.getElementById('stopCamera').disabled = true;
+    document.getElementById('captureBtn').disabled = true;
+}
+
+function captureAndRecognize() {
+    if (!videoStream || video.readyState !== 4) {
+        alert('Camera not ready');
+        return;
+    }
+    
+    const button = document.getElementById('captureBtn');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recognizing...';
+    button.disabled = true;
+    
+    try {
+        // Draw current video frame to canvas
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        // Convert canvas to blob
+        canvas.toBlob(function(blob) {
+            const formData = new FormData();
+            formData.append('image', blob, 'test_frame.jpg');
+            formData.append('test_mode', 'true'); // Add test mode flag
+            
+            fetch('{{ url_for("recognize_face") }}', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                displayRecognitionResults(data);
+                drawFaceBoxes(data.faces || []);
+            })
+            .catch(error => {
+                console.error('Recognition error:', error);
+                showAlert('Recognition error: ' + error.message, 'danger');
+            })
+            .finally(() => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+        }, 'image/jpeg', 0.8);
+    } catch (error) {
+        console.error('Error capturing frame:', error);
+        showAlert('Error capturing frame: ' + error.message, 'danger');
+        button.innerHTML = originalText;
+        button.disabled = false;
+    }
+}
+
+function displayRecognitionResults(data) {
+    const resultsDiv = document.getElementById('recognitionResults');
+    
+    if (data.error) {
+        resultsDiv.innerHTML = `
+            <div class="alert alert-danger">
+                <h6>Error:</h6>
+                <p class="mb-0">${data.error}</p>
+            </div>
+        `;
+        return;
+    }
+    
+    if (!data.faces || data.faces.length === 0) {
+        resultsDiv.innerHTML = `
+            <div class="alert alert-warning">
+                <h6>No Faces Detected</h6>
+                <p class="mb-0">No faces were recognized in the captured image.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = '<h6>Recognition Results (Test Mode):</h6>';
+    
+    data.faces.forEach((face, index) => {
+        const confidencePercent = (face.confidence * 100).toFixed(1);
+        const modulesList = face.modules && face.modules.length > 0 ? 
+            face.modules.map(m => `${m.name} (${m.code})`).join(', ') : 
+            'No modules assigned';
+        
+        const statusBadge = face.name === 'Unknown' ? 
+            '<span class="badge bg-danger">Unknown</span>' : 
+            '<span class="badge bg-success">Recognized</span>';
+        
+        html += `
+            <div class="card mb-3 border-${face.name === 'Unknown' ? 'danger' : 'success'}">
+                <div class="card-header bg-${face.name === 'Unknown' ? 'danger' : 'success'} text-white">
+                    <h6 class="mb-0">${face.name} ${face.surname} ${statusBadge}</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>Student Number:</strong> ${face.student_number || 'N/A'}</p>
+                            <p class="mb-1"><strong>Confidence:</strong> ${confidencePercent}%</p>
+                            <p class="mb-1"><strong>Email:</strong> ${face.email || 'N/A'}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>Registered Modules:</strong></p>
+                            <small>${modulesList}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    // Add test mode information
+    html += `
+        <div class="alert alert-info mt-3">
+            <h6><i class="fas fa-info-circle"></i> Test Mode Information</h6>
+            <p class="mb-0 small">
+                Test mode shows all recognized students regardless of module registration.<br>
+                In actual attendance sessions, only students registered for the specific module will be marked.
+            </p>
+        </div>
+    `;
+    
+    resultsDiv.innerHTML = html;
+}
+
+function drawFaceBoxes(faces) {
+    // Clear previous drawings by redrawing the video frame
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    faces.forEach(face => {
+        if (face.bbox) {
+            const [x1, y1, x2, y2] = face.bbox;
+            const width = x2 - x1;
+            const height = y2 - y1;
+            
+            // Choose color based on recognition status
+            let color, label;
+            if (face.name === 'Unknown') {
+                color = '#dc3545'; // Red for unknown
+                label = 'Unknown';
+            } else if (face.name === 'Not Registered') {
+                color = '#ffc107'; // Yellow for not registered
+                label = 'Not Registered';
+            } else {
+                color = '#28a745'; // Green for recognized
+                label = `${face.name} (${(face.confidence * 100).toFixed(1)}%)`;
+            }
+            
+            // Draw face bounding box
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x1, y1, width, height);
+            
+            // Draw label background
+            ctx.fillStyle = color;
+            const textWidth = ctx.measureText(label).width;
+            ctx.fillRect(x1, y1 - 25, textWidth + 10, 25);
+            
+            // Draw label text
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText(label, x1 + 5, y1 - 8);
+            
+            // Draw confidence bar for recognized faces
+            if (face.name !== 'Unknown' && face.name !== 'Not Registered') {
+                const barWidth = 60;
+                const barHeight = 8;
+                const confidenceWidth = (face.confidence * barWidth);
+                
+                // Background
+                ctx.fillStyle = '#6c757d';
+                ctx.fillRect(x1, y1 + height + 5, barWidth, barHeight);
+                
+                // Confidence level
+                ctx.fillStyle = face.confidence > 0.7 ? '#28a745' : '#ffc107';
+                ctx.fillRect(x1, y1 + height + 5, confidenceWidth, barHeight);
+                
+                // Confidence text
+                ctx.fillStyle = '#000';
+                ctx.font = '10px Arial';
+                ctx.fillText(`${(face.confidence * 100).toFixed(1)}%`, x1, y1 + height + 20);
+            }
+        }
+    });
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.querySelector('.container').insertBefore(alertDiv, document.querySelector('.container').firstChild);
+    
+    setTimeout(() => {
+        alertDiv.remove();
+    }, 5000);
+}
+</script>
+{% endblock %}

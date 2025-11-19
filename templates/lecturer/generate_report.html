@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Report - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-file-csv"></i> Generate Report</h2>
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Select Module</label>
+                        <select class="form-control" name="module_id" required>
+                            <option value="">Select a module</option>
+                            {% for module in modules %}
+                            <option value="{{ module[0] }}">{{ module[1] }} ({{ module[2] }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Start Date</label>
+                                <input type="date" class="form-control" name="start_date" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">End Date</label>
+                                <input type="date" class="form-control" name="end_date" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-download"></i> Generate CSV Report
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5><i class="fas fa-info-circle"></i> Report Information</h5>
+                <p class="text-muted">
+                    The generated report will include:
+                </p>
+                <ul class="text-muted">
+                    <li>Student names and numbers</li>
+                    <li>Sessions attended vs total sessions</li>
+                    <li>DP percentage calculation</li>
+                    <li>Pass/Fail status based on DP requirements</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

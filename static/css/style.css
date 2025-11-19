@@ -1,0 +1,387 @@
+/* Custom Styles for UKZN EECE Attendance System */
+
+:root {
+    --primary-color: #0d6efd;
+    --secondary-color: #6c757d;
+    --success-color: #198754;
+    --danger-color: #dc3545;
+    --warning-color: #ffc107;
+    --info-color: #0dcaf0;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f8f9fa;
+}
+
+/* Navigation */
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.5rem;
+}
+
+/* Cards */
+.card {
+    border: none;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transition: box-shadow 0.15s ease-in-out;
+}
+
+.card:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.stats-card {
+    background: linear-gradient(45deg, var(--primary-color), #4dabf7);
+}
+
+/* Buttons */
+.btn {
+    border-radius: 0.375rem;
+    font-weight: 500;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.btn-success {
+    background-color: var(--success-color);
+    border-color: var(--success-color);
+}
+
+.btn-warning {
+    background-color: var(--warning-color);
+    border-color: var(--warning-color);
+    color: #000;
+}
+
+/* Tables */
+.table th {
+    border-top: none;
+    font-weight: 600;
+    color: var(--secondary-color);
+}
+
+/* Badges */
+.badge {
+    font-size: 0.75em;
+    font-weight: 500;
+}
+
+/* Alerts */
+.alert {
+    border: none;
+    border-radius: 0.5rem;
+}
+
+/* Forms */
+.form-control, .form-select {
+    border-radius: 0.375rem;
+    border: 1px solid #dee2e6;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+/* Camera Preview */
+.camera-preview {
+    border: 2px solid #dee2e6;
+    border-radius: 0.375rem;
+    background-color: #000;
+    overflow: hidden;
+}
+
+.camera-preview video, .camera-preview canvas {
+    width: 100%;
+    height: auto;
+}
+
+/* Attendance Log */
+.attendance-log {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.attendance-item {
+    border-left: 4px solid var(--success-color);
+}
+
+.attendance-item:last-child {
+    margin-bottom: 0;
+}
+
+/* Module Checkboxes */
+.module-checkboxes {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    padding: 1rem;
+}
+
+.form-check {
+    margin-bottom: 0.5rem;
+}
+
+.form-check-input:checked {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+/* Loading States */
+.loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* Footer */
+footer {
+    margin-top: auto;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .navbar-nav {
+        text-align: center;
+    }
+    
+    .card-body {
+        padding: 1rem;
+    }
+    
+    .btn-group {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .btn-group .btn {
+        margin-bottom: 0.25rem;
+        border-radius: 0.375rem;
+    }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Animation for alerts */
+@keyframes slideIn {
+    from {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.alert {
+    animation: slideIn 0.3s ease-out;
+}
+
+/* Status indicators */
+.status-indicator {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.status-active {
+    background-color: var(--success-color);
+}
+
+.status-inactive {
+    background-color: var(--secondary-color);
+}
+
+.status-warning {
+    background-color: var(--warning-color);
+}
+
+/* Print styles */
+@media print {
+    .navbar, .btn, .alert, footer {
+        display: none !important;
+    }
+    
+    .card {
+        border: 1px solid #000 !important;
+        box-shadow: none !important;
+    }
+}
+
+.face-result {
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+.face-info {
+    padding: 15px;
+    border-radius: 5px;
+    border-left: 5px solid #ccc;
+}
+
+.face-info.recognized {
+    background-color: #e8f5e8;
+    border-left-color: #4caf50;
+}
+
+.face-info.already-marked {
+    background-color: #fff3e0;
+    border-left-color: #ff9800;
+}
+
+.face-info.not-registered {
+    background-color: #ffebee;
+    border-left-color: #f44336;
+}
+
+.face-info.unknown {
+    background-color: #f5f5f5;
+    border-left-color: #9e9e9e;
+}
+
+#faceCanvas {
+    border: 2px solid #ddd;
+    border-radius: 5px;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Face recognition status styles */
+.face-result {
+    margin-bottom: 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 15px;
+    background: white;
+}
+
+.face-info.ready-to-mark {
+    border-left: 4px solid #28a745;
+    background-color: #f8fff9;
+}
+
+.face-info.already-marked {
+    border-left: 4px solid #ffc107;
+    background-color: #fffdf6;
+}
+
+.face-info.not-registered {
+    border-left: 4px solid #fd7e14;
+    background-color: #fffaf0;
+}
+
+.face-info.test-mode {
+    border-left: 4px solid #17a2b8;
+    background-color: #f0f9ff;
+}
+
+.face-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 10px;
+}
+
+.face-header h4 {
+    margin: 0;
+    color: #333;
+    font-size: 1.1em;
+}
+
+.confidence {
+    background: #e9ecef;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #495057;
+}
+
+.face-details p {
+    margin: 5px 0;
+    font-size: 14px;
+}
+
+.modules-list {
+    margin-top: 10px;
+    font-size: 13px;
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 4px;
+}
+
+.modules-list ul {
+    margin: 5px 0;
+    padding-left: 20px;
+}
+
+.modules-list li {
+    margin: 2px 0;
+    color: #555;
+}
+
+.status-ready-to-mark {
+    color: #28a745;
+    font-weight: bold;
+}
+
+.status-already-marked {
+    color: #ffc107;
+    font-weight: bold;
+}
+
+.status-not-registered {
+    color: #fd7e14;
+    font-weight: bold;
+}
+
+.status-test-mode {
+    color: #17a2b8;
+    font-weight: bold;
+}
+
+.mark-attendance-btn {
+    margin-top: 10px;
+    width: 100%;
+}
+
+/* Disabled state for buttons */
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Face box drawing styles */
+.face-canvas {
+    max-width: 100%;
+    height: auto;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+}

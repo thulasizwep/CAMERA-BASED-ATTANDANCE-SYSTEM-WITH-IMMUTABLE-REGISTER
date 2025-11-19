@@ -1,0 +1,507 @@
+{% extends "base.html" %}
+
+{% block title %}View Venues - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-building"></i> View Venues & Cameras</h2>
+        
+        <div class="row">
+            {% for venue in venues %}
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">{{ venue[1] }}</h5>
+                        <small>Capacity: {{ venue[2] }} students</small>
+                    </div>
+                    <div class="card-body">
+                        <div class="camera-info mb-3">
+                            <h6>Camera Configuration:</h6>
+                            <ul class="list-unstyled small">
+                                {% if venue[3] %}
+                                <li><i class="fas fa-camera text-success"></i> <strong>Camera 1:</strong> {{ venue[3] }}</li>
+                                {% endif %}
+                                {% if venue[4] %}
+                                <li><i class="fas fa-camera text-success"></i> <strong>Camera 2:</strong> {{ venue[4] }}</li>
+                                {% endif %}
+                                {% if venue[5] %}
+                                <li><i class="fas fa-camera text-success"></i> <strong>Camera 3:</strong> {{ venue[5] }}</li>
+                                {% endif %}
+                                {% if not venue[3] and not venue[4] and not venue[5] %}
+                                <li class="text-muted"><i class="fas fa-camera-slash"></i> No cameras configured</li>
+                                {% endif %}
+                            </ul>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            {% if venue[3] %}
+                            <button class="btn btn-outline-primary btn-sm test-camera-btn" 
+                                    data-camera-url="{{ venue[3] }}"
+                                    data-camera-name="Camera 1 - {{ venue[1] }}">
+                                <i class="fas fa-play"></i> Test Camera 1
+                            </button>
+                            {% endif %}
+                            {% if venue[4] %}
+                            <button class="btn btn-outline-primary btn-sm test-camera-btn" 
+                                    data-camera-url="{{ venue[4] }}"
+                                    data-camera-name="Camera 2 - {{ venue[1] }}">
+                                <i class="fas fa-play"></i> Test Camera 2
+                            </button>
+                            {% endif %}
+                            {% if venue[5] %}
+                            <button class="btn btn-outline-primary btn-sm test-camera-btn" 
+                                    data-camera-url="{{ venue[5] }}"
+                                    data-camera-name="Camera 3 - {{ venue[1] }}">
+                                <i class="fas fa-play"></i> Test Camera 3
+                            </button>
+                            {% endif %}
+                            <a href="{{ url_for('edit_venue', venue_id=venue[0]) }}" class="btn btn-warning btn-sm">
+    <i class="fas fa-edit"></i> Edit
+</a>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <small class="text-muted">
+                            Status: 
+                            {% if venue[6] %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if not venues %}
+        <div class="text-center py-5">
+            <i class="fas fa-building fa-4x text-muted mb-3"></i>
+            <h4 class="text-muted">No Venues Added Yet</h4>
+            <p class="text-muted">Get started by adding your first venue with camera configurations.</p>
+        </div>
+        {% endif %}
+        
+        <div class="text-center mt-4">
+            <a href="{{ url_for('add_venue') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Add New Venue
+            </a>
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Camera Test Modal -->
+<div class="modal fade" id="cameraTestModal" tabindex="-1" aria-labelledby="cameraTestModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="cameraTestModalLabel">
+                    <i class="fas fa-video"></i> Camera Test - <span id="cameraName">Default Camera</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="camera-preview mb-3 text-center">
+                    <video id="testCameraVideo" width="100%" height="400" autoplay muted playsinline 
+                           style="background-color: #000; border: 1px solid #ccc; display: none; border-radius: 8px;"></video>
+                    <div id="cameraPlaceholder" class="p-4 bg-light border rounded">
+                        <i class="fas fa-video fa-3x text-muted mb-3"></i>
+                        <h5>Camera Preview</h5>
+                        <p class="text-muted">Click "Start Camera" to begin preview</p>
+                        <small class="text-muted">Make sure to allow camera permissions when prompted</small>
+                    </div>
+                </div>
+                
+                <div class="camera-controls text-center mb-3">
+                    <button id="startTestBtn" class="btn btn-success btn-lg">
+                        <i class="fas fa-play"></i> Start Camera
+                    </button>
+                    <button id="stopTestBtn" class="btn btn-danger btn-lg" style="display: none;">
+                        <i class="fas fa-stop"></i> Stop Camera
+                    </button>
+                </div>
+                
+                <div id="cameraInfo" class="mt-3"></div>
+                
+                <div class="camera-tips mt-3">
+                    <h6><i class="fas fa-lightbulb text-warning"></i> Camera Testing Tips:</h6>
+                    <ul class="small text-muted">
+                        <li><strong>Webcam:</strong> Use "0" for default, "1" for external camera</li>
+                        <li><strong>IP Camera:</strong> Use full URL like http://192.168.1.100:8080/video</li>
+                         <li><strong>RTSP Camera:</strong> Use rtsp://username:password@ip:port/stream</li>
+                        <li><strong>Permissions:</strong> Allow camera access when browser prompts</li>
+                        <li><strong>IP Camera Issues:</strong> Test URL directly in browser first</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Camera modal functionality
+let currentVideoStream = null;
+let currentCameraType = 'local'; // 'local' or 'ip'
+
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = new bootstrap.Modal(document.getElementById('cameraTestModal'));
+    
+    // Test camera buttons
+    document.querySelectorAll('.test-camera-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const cameraUrl = this.getAttribute('data-camera-url');
+            const cameraName = this.getAttribute('data-camera-name');
+            
+            document.getElementById('cameraName').textContent = cameraName;
+            document.getElementById('startTestBtn').setAttribute('data-camera-url', cameraUrl);
+            
+            // Reset UI
+            resetCameraUI();
+            modal.show();
+        });
+    });
+    
+    // Start camera test
+    document.getElementById('startTestBtn').addEventListener('click', async function() {
+        const cameraUrl = this.getAttribute('data-camera-url');
+        await startCameraTest(cameraUrl);
+    });
+    
+    // Stop camera test
+    document.getElementById('stopTestBtn').addEventListener('click', function() {
+        stopCameraTest();
+    });
+    
+    // Stop camera when modal is closed
+    document.getElementById('cameraTestModal').addEventListener('hidden.bs.modal', function() {
+        stopCameraTest();
+    });
+});
+
+function resetCameraUI() {
+    const video = document.getElementById('testCameraVideo');
+    const preview = document.querySelector('.camera-preview');
+    
+    // Clear any existing IP camera images
+    const imgs = preview.querySelectorAll('img');
+    imgs.forEach(img => img.remove());
+    
+    // Reset video element
+    video.style.display = 'none';
+    video.srcObject = null;
+    
+    // Show placeholder
+    document.getElementById('cameraPlaceholder').style.display = 'block';
+    
+    // Reset buttons
+    document.getElementById('startTestBtn').style.display = 'inline-block';
+    document.getElementById('stopTestBtn').style.display = 'none';
+    
+    // Clear info
+    document.getElementById('cameraInfo').innerHTML = '';
+    
+    currentCameraType = 'local';
+}
+
+async function startCameraTest(cameraUrl) {
+    const video = document.getElementById('testCameraVideo');
+    const placeholder = document.getElementById('cameraPlaceholder');
+    const infoDiv = document.getElementById('cameraInfo');
+    const startBtn = document.getElementById('startTestBtn');
+    const stopBtn = document.getElementById('stopTestBtn');
+    
+    try {
+        infoDiv.innerHTML = `
+            <div class="alert alert-info">
+                <i class="fas fa-spinner fa-spin"></i> Starting camera...
+                <br><small>Please allow camera permissions if prompted</small>
+            </div>
+        `;
+        
+        // Determine camera type
+        if (cameraUrl && (cameraUrl.startsWith('http://') || cameraUrl.startsWith('https://') || cameraUrl.startsWith('rtsp://'))) {
+            // IP Camera
+            await startIPCameraTest(cameraUrl, infoDiv, placeholder, startBtn, stopBtn);
+        } else {
+            // Local Camera (webcam)
+            await startLocalCameraTest(cameraUrl, video, infoDiv, placeholder, startBtn, stopBtn);
+        }
+        
+    } catch (error) {
+        console.error('Camera test error:', error);
+        handleCameraError(error, infoDiv);
+    }
+}
+
+async function startLocalCameraTest(cameraUrl, video, infoDiv, placeholder, startBtn, stopBtn) {
+    currentCameraType = 'local';
+    
+    let stream;
+    const constraints = {
+        video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30 }
+        }
+    };
+    
+    // Handle specific camera selection
+    if (cameraUrl === '0' || cameraUrl === '1' || cameraUrl === '2') {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(device => device.kind === 'videoinput');
+        
+        if (videoDevices.length === 0) {
+            throw new Error('No cameras found on this device. Please connect a camera and refresh the page.');
+        }
+        
+        const cameraIndex = parseInt(cameraUrl);
+        if (cameraIndex >= videoDevices.length) {
+            throw new Error(`Camera ${cameraUrl} not available. Found ${videoDevices.length} camera(s). Try camera "0" for default.`);
+        }
+        
+        constraints.video.deviceId = { exact: videoDevices[cameraIndex].deviceId };
+    }
+    
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    
+    if (stream) {
+        currentVideoStream = stream;
+        video.srcObject = stream;
+        
+        // Hide placeholder, show video
+        placeholder.style.display = 'none';
+        video.style.display = 'block';
+        
+        // Update buttons
+        startBtn.style.display = 'none';
+        stopBtn.style.display = 'inline-block';
+        
+        infoDiv.innerHTML = `
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> Camera started successfully!
+                <br><small>You should see live video feed above</small>
+            </div>
+        `;
+        
+        // Handle video loading
+        video.onloadedmetadata = function() {
+            console.log('Camera resolution:', video.videoWidth + 'x' + video.videoHeight);
+        };
+        
+        video.onerror = function() {
+            infoDiv.innerHTML = `
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle"></i> Video stream loaded but may have issues.
+                </div>
+            `;
+        };
+    }
+}
+
+async function startIPCameraTest(cameraUrl, infoDiv, placeholder, startBtn, stopBtn) {
+    currentCameraType = 'ip';
+    
+    // Hide placeholder
+    placeholder.style.display = 'none';
+    
+    // Create image element for IP camera
+    const img = document.createElement('img');
+    img.src = cameraUrl;
+    img.style.width = '100%';
+    img.style.height = '400px';
+    img.style.objectFit = 'cover';
+    img.style.borderRadius = '8px';
+    img.style.border = '1px solid #ccc';
+    img.alt = 'IP Camera Feed';
+    
+    // Add loading indicator
+    img.style.background = 'linear-gradient(45deg, #f0f0f0, #e0e0e0)';
+    
+    img.onload = function() {
+        infoDiv.innerHTML = `
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> IP camera stream loaded successfully!
+                <br><small>If you see a black screen, the camera might be offline or require authentication</small>
+            </div>
+        `;
+    };
+    
+    img.onerror = function() {
+        infoDiv.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle"></i> Cannot load IP camera stream.
+                <br><small>Possible issues:
+                <ul>
+                    <li>Camera is offline</li>
+                    <li>Wrong URL format</li>
+                    <li>Authentication required</li>
+                    <li>Network connectivity issues</li>
+                </ul>
+                Try testing the URL directly in your browser.</small>
+            </div>
+        `;
+    };
+    
+    // Add image to preview area
+    document.querySelector('.camera-preview').appendChild(img);
+    
+    // Update buttons
+    startBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-block';
+}
+
+function stopCameraTest() {
+    const video = document.getElementById('testCameraVideo');
+    const preview = document.querySelector('.camera-preview');
+    
+    // Stop local camera stream
+    if (currentVideoStream) {
+        currentVideoStream.getTracks().forEach(track => {
+            track.stop();
+        });
+        currentVideoStream = null;
+    }
+    
+    // Clear video source
+    video.srcObject = null;
+    
+    // Remove IP camera images
+    const imgs = preview.querySelectorAll('img');
+    imgs.forEach(img => img.remove());
+    
+    resetCameraUI();
+}
+
+function handleCameraError(error, infoDiv) {
+    let errorMessage = error.message;
+    let detailedHelp = '';
+    
+    switch (error.name) {
+        case 'NotAllowedError':
+            errorMessage = 'Camera permission denied.';
+            detailedHelp = 'Please allow camera access in your browser settings and refresh the page.';
+            break;
+            
+        case 'NotFoundError':
+            errorMessage = 'No camera found.';
+            detailedHelp = 'Please check if your camera is connected and try again.';
+            break;
+            
+        case 'NotReadableError':
+            errorMessage = 'Camera is already in use.';
+            detailedHelp = 'Another application might be using the camera. Close other applications and try again.';
+            break;
+            
+        case 'OverconstrainedError':
+            errorMessage = 'Camera constraints cannot be satisfied.';
+            detailedHelp = 'Try using a different camera or check camera specifications.';
+            break;
+            
+        case 'TypeError':
+            errorMessage = 'Invalid camera configuration.';
+            detailedHelp = 'Please check the camera URL format and try again.';
+            break;
+    }
+    
+    infoDiv.innerHTML = `
+        <div class="alert alert-danger">
+            <h6><i class="fas fa-exclamation-triangle"></i> Camera Error</h6>
+            <p class="mb-1"><strong>${errorMessage}</strong></p>
+            <p class="mb-0 small">${detailedHelp || error.message}</p>
+        </div>
+    `;
+}
+
+// Utility function to get camera information
+async function getCameraInfo() {
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(device => device.kind === 'videoinput');
+        
+        console.log('Available cameras:', videoDevices.length);
+        videoDevices.forEach((device, index) => {
+            console.log(`Camera ${index}:`, device.label || `Camera ${index}`);
+        });
+        
+        return videoDevices;
+    } catch (error) {
+        console.error('Error getting camera info:', error);
+        return [];
+    }
+}
+
+// Get available cameras when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    getCameraInfo().then(devices => {
+        if (devices.length > 0) {
+            console.log(`Found ${devices.length} camera(s) available`);
+        } else {
+            console.warn('No cameras found on this device');
+        }
+    });
+});
+</script>
+
+<style>
+.camera-preview {
+    position: relative;
+    min-height: 400px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.test-camera-btn {
+    transition: all 0.3s ease;
+}
+
+.test-camera-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+}
+
+.alert {
+    border: none;
+    border-radius: 8px;
+}
+
+.btn {
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.modal-content {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+}
+
+.camera-tips {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    border-left: 4px solid #ffc107;
+}
+</style>
+{% endblock %}

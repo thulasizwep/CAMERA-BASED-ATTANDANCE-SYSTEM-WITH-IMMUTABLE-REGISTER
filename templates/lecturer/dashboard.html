@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Dashboard - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1><i class="fas fa-chalkboard-teacher"></i> Lecturer Dashboard</h1>
+        <p class="text-muted">Welcome to the UKZN EECE Attendance System Lecturer Panel</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Quick Actions -->
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-rocket"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <a href="{{ url_for('take_attendance') }}" class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-camera"></i> Take Attendance
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <a href="{{ url_for('attendance_details') }}" class="btn btn-info w-100 mb-2">
+                            <i class="fas fa-chart-bar"></i> View Details
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <a href="{{ url_for('generate_report') }}" class="btn btn-warning w-100 mb-2">
+                            <i class="fas fa-file-csv"></i> Generate Report
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <a href="{{ url_for('test_system') }}" class="btn btn-secondary w-100 mb-2">
+                            <i class="fas fa-vial"></i> Test System
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Assigned Modules -->
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-book"></i> My Modules</h5>
+            </div>
+            <div class="card-body">
+                {% if modules %}
+                <div class="row">
+                    {% for module in modules %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="card-title">{{ module[1] }}</h6>
+                                <p class="card-text text-muted mb-1">Code: {{ module[2] }}</p>
+                                <small class="text-muted">Click "Take Attendance" to mark attendance for this module</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted">No modules assigned to you yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Sessions -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-history"></i> Recent Sessions</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_sessions %}
+                <div class="list-group list-group-flush">
+                    {% for session in recent_sessions %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ session[1] }}</h6>
+                            <small class="text-{{ 'success' if session[4] else 'muted' }}">
+                                {{ 'Active' if session[4] else 'Ended' }}
+                            </small>
+                        </div>
+                        <p class="mb-1 small">{{ session[2] }}</p>
+                        <small class="text-muted">{{ session[3].strftime('%Y-%m-%d %H:%M') }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted">No recent attendance sessions.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- System Status -->
+        <div class="card mt-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Training Status:</strong>
+                    <span id="trainingStatus" class="badge bg-secondary">Loading...</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Face Recognition:</strong>
+                    <span id="recognitionStatus" class="badge bg-secondary">Checking...</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Assigned Modules:</strong>
+                    <span class="badge bg-primary">{{ modules|length }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    checkTrainingStatus();
+    
+    function checkTrainingStatus() {
+        fetch('{{ url_for("check_training") }}')
+            .then(response => response.json())
+            .then(data => {
+                const statusElement = document.getElementById('trainingStatus');
+                if (data.trained) {
+                    statusElement.className = 'badge bg-success';
+                    statusElement.textContent = `Trained (${data.trained_count}/${data.total_students} students)`;
+                } else {
+                    statusElement.className = 'badge bg-warning';
+                    statusElement.textContent = `Not Trained (${data.trained_count}/${data.total_students} students)`;
+                }
+                
+                // Update recognition status
+                const recognitionElement = document.getElementById('recognitionStatus');
+                if (data.trained && data.trained_count > 0) {
+                    recognitionElement.className = 'badge bg-success';
+                    recognitionElement.textContent = 'Ready';
+                } else {
+                    recognitionElement.className = 'badge bg-danger';
+                    recognitionElement.textContent = 'Not Ready';
+                }
+            })
+            .catch(error => {
+                console.error('Error checking training status:', error);
+            });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Details - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-10 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-chart-bar"></i> Attendance Details</h2>
+        
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Select Module</label>
+                        <select class="form-control" id="moduleSelect">
+                            <option value="">Select a module</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <button id="loadStats" class="btn btn-primary mt-4">
+                            <i class="fas fa-chart-line"></i> Load Statistics
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="chartsArea" style="display: none;">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Attendance Count</h5>
+                            <canvas id="attendanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">DP Percentage</h5>
+                            <canvas id="dpChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Detailed Statistics</h5>
+                            <div id="statsTable"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadLecturerModules();
+    
+    document.getElementById('loadStats').addEventListener('click', loadAttendanceStats);
+});
+
+async function loadLecturerModules() {
+    try {
+        const response = await fetch('/api/get_lecturer_modules');
+        const modules = await response.json();
+        
+        const moduleSelect = document.getElementById('moduleSelect');
+        moduleSelect.innerHTML = '<option value="">Select a module</option>';
+        
+        modules.forEach(module => {
+            const option = document.createElement('option');
+            option.value = module.id;
+            option.textContent = `${module.name} (${module.code})`;
+            moduleSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading modules:', error);
+    }
+}
+
+function loadAttendanceStats() {
+    const moduleId = document.getElementById('moduleSelect').value;
+    if (!moduleId) {
+        alert('Please select a module first');
+        return;
+    }
+    
+    const loadBtn = document.getElementById('loadStats');
+    const originalText = loadBtn.innerHTML;
+    loadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+    loadBtn.disabled = true;
+    
+    fetch(`/api/get_attendance_stats?module_id=${moduleId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.error || !data.success) {
+                alert('Error loading stats: ' + (data.error || 'Unknown error'));
+                return;
+            }
+            
+            document.getElementById('chartsArea').style.display = 'block';
+            renderCharts(data);
+            renderStatsTable(data);
+        })
+        .catch(error => {
+            console.error('Error loading stats:', error);
+            alert('Error loading statistics: ' + error.message);
+        })
+        .finally(() => {
+            loadBtn.innerHTML = originalText;
+            loadBtn.disabled = false;
+        });
+}
+
+function renderCharts(data) {
+    // Destroy existing charts if they exist
+    if (window.attendanceChartInstance) {
+        window.attendanceChartInstance.destroy();
+    }
+    if (window.dpChartInstance) {
+        window.dpChartInstance.destroy();
+    }
+    
+    // Attendance Chart
+    const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
+    window.attendanceChartInstance = new Chart(attendanceCtx, {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Sessions Attended',
+                data: data.sessions_attended,
+                backgroundColor: 'rgba(54, 162, 235, 0.8)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Sessions Attended'
+                    }
+                },
+                x: {
+                    ticks: {
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+    
+    // DP Chart
+    const dpCtx = document.getElementById('dpChart').getContext('2d');
+    window.dpChartInstance = new Chart(dpCtx, {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'DP Percentage',
+                data: data.dp_percentages,
+                backgroundColor: data.dp_percentages.map(p => 
+                    p >= data.dp_requirement ? 'rgba(40, 167, 69, 0.8)' : 'rgba(220, 53, 69, 0.8)'
+                ),
+                borderColor: data.dp_percentages.map(p => 
+                    p >= data.dp_requirement ? 'rgba(40, 167, 69, 1)' : 'rgba(220, 53, 69, 1)'
+                ),
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'DP Percentage (%)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+
+function renderStatsTable(data) {
+    const table = document.getElementById('statsTable');
+    
+    if (!data.labels || data.labels.length === 0) {
+        table.innerHTML = '<div class="alert alert-info">No attendance data available for this module.</div>';
+        return;
+    }
+    
+    let html = `
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Sessions Attended</th>
+                        <th>DP%</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    data.labels.forEach((label, index) => {
+        const dpPercent = data.dp_percentages[index];
+        const sessionsAttended = data.sessions_attended[index];
+        
+        let statusBadge = '';
+        let statusText = '';
+        
+        if (data.total_sessions_held === 0) {
+            statusBadge = 'bg-secondary';
+            statusText = 'No Sessions';
+        } else if (dpPercent >= data.dp_requirement) {
+            statusBadge = 'bg-success';
+            statusText = 'Pass';
+        } else {
+            statusBadge = 'bg-danger';
+            statusText = 'Fail';
+        }
+        
+        html += `
+            <tr>
+                <td>${label}</td>
+                <td>${sessionsAttended}/${data.total_sessions_held}</td>
+                <td><strong>${dpPercent.toFixed(1)}%</strong></td>
+                <td><span class="badge ${statusBadge}">${statusText}</span></td>
+            </tr>
+        `;
+    });
+    
+       // Calculate DP passed and failed counts
+    let dpPassed = 0;
+    let dpFailed = 0;
+    let noSessions = 0;
+    
+    data.dp_percentages.forEach(dpPercent => {
+        if (data.total_sessions_held === 0) {
+            noSessions++;
+        } else if (dpPercent >= data.dp_requirement) {
+            dpPassed++;
+        } else {
+            dpFailed++;
+        }
+    });
+
+    const totalStudents = data.labels.length;
+    const passedPercentage = totalStudents > 0 ? (dpPassed / totalStudents * 100).toFixed(1) : 0;
+    const failedPercentage = totalStudents > 0 ? (dpFailed / totalStudents * 100).toFixed(1) : 0;
+
+    html += `
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-3 p-3 bg-light rounded">
+            <div class="row text-center mb-3">
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body py-2">
+                            <h6 class="card-title mb-1">Required DP</h6>
+                            <span class="h5 text-primary">${data.dp_requirement}%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body py-2">
+                            <h6 class="card-title mb-1">Total Sessions</h6>
+                            <span class="h5 text-info">${data.total_sessions_held}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-success">
+                        <div class="card-body py-2">
+                            <h6 class="card-title mb-1 text-success">DP PASSED</h6>
+                            <span class="h5 text-success">${dpPassed}</span>
+                            <small class="text-muted d-block">${passedPercentage}%</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-danger">
+                        <div class="card-body py-2">
+                            <h6 class="card-title mb-1 text-danger">DP FAILED</h6>
+                            <span class="h5 text-danger">${dpFailed}</span>
+                            <small class="text-muted d-block">${failedPercentage}%</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            ${data.total_sessions_held === 0 ? `
+            <div class="alert alert-warning text-center mb-0">
+                <i class="fas fa-exclamation-triangle"></i> No sessions held yet for this module
+            </div>
+            ` : `
+            <div class="progress" style="height: 25px;">
+                <div class="progress-bar bg-success" role="progressbar" 
+                     style="width: ${passedPercentage}%" 
+                     aria-valuenow="${passedPercentage}" aria-valuemin="0" aria-valuemax="100">
+                    ${dpPassed} Passed (${passedPercentage}%)
+                </div>
+                <div class="progress-bar bg-danger" role="progressbar" 
+                     style="width: ${failedPercentage}%" 
+                     aria-valuenow="${failedPercentage}" aria-valuemin="0" aria-valuemax="100">
+                    ${dpFailed} Failed (${failedPercentage}%)
+                </div>
+            </div>
+            `}
+            
+            <div class="row text-center mt-2">
+                <div class="col-md-12">
+                    <small class="text-muted">
+                        <strong>Total Students:</strong> ${totalStudents} 
+                        ${noSessions > 0 ? `| <strong>No Sessions:</strong> ${noSessions}` : ''}
+                    </small>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    table.innerHTML = html;
+}
+</script>
+{% endblock %}

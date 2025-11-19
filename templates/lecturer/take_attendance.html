@@ -1,0 +1,882 @@
+{% extends "base.html" %}
+
+{% block title %}Take Attendance - UKZN EECE{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2>Take Attendance</h2>
+    
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Start Attendance Session</h5>
+                </div>
+                <div class="card-body">
+                    <form id="attendanceForm">
+                        <div class="mb-3">
+                            <label for="module_id" class="form-label">Module</label>
+                            <select class="form-select" id="module_id" name="module_id" required>
+                                <option value="">Select Module</option>
+                                {% for module in modules %}
+                                <option value="{{ module[0] }}">{{ module[1] }} ({{ module[2] }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="venue_id" class="form-label">Venue</label>
+                            <select class="form-select" id="venue_id" name="venue_id" required>
+                                <option value="">Select Venue</option>
+                                {% for venue in venues %}
+                                <option value="{{ venue.id }}">{{ venue.name }} (Capacity: {{ venue.capacity }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="button" id="startBtn" class="btn btn-success">Start Attendance</button>
+                            <button type="button" id="stopBtn" class="btn btn-danger" disabled>Stop Attendance</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5>Session Info</h5>
+                </div>
+                <div class="card-body">
+                    <div id="sessionInfo">
+                        <p class="text-muted">No active session</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5>Camera Status</h5>
+                </div>
+                <div class="card-body">
+                    <div id="cameraStatusPanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>Camera 1:</span>
+                            <span id="camera1Status" class="badge bg-secondary">Offline</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>Camera 2:</span>
+                            <span id="camera2Status" class="badge bg-secondary">Offline</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Camera 3:</span>
+                            <span id="camera3Status" class="badge bg-secondary">Offline</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-9">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Student Attendance</h5>
+                    <div class="text-muted small">
+                        <span id="recognizedCount">0</span> / <span id="totalStudents">0</span> students recognized
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="studentsList" class="row">
+                        <div class="col-12 text-center text-muted">
+                            <p>Start an attendance session to view registered students</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5>Recent Recognitions</h5>
+                </div>
+                <div class="card-body">
+                    <div id="recognizedStudents" style="max-height: 200px; overflow-y: auto;">
+                        <p class="text-muted">No students recognized yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentSessionId = null;
+let processing = false;
+let cameraStreams = [];
+let cameraCheckIntervals = {};
+let activeCameras = new Map();
+let configuredCameraUrls = [];
+let rtspProcessingIntervals = {};
+let registeredStudents = [];
+let recognizedStudents = new Set();
+
+// Check for active session on page load
+checkActiveSession();
+
+// Start attendance session
+document.getElementById('startBtn').addEventListener('click', async function() {
+    const moduleId = document.getElementById('module_id').value;
+    const venueId = document.getElementById('venue_id').value;
+    
+    if (!moduleId || !venueId) {
+        alert('Please select both module and venue');
+        return;
+    }
+    
+    try {
+        const button = this;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Starting...';
+        button.disabled = true;
+
+        const response = await fetch('/api/start_attendance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                module_id: moduleId,
+                venue_id: venueId
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            currentSessionId = data.session_id;
+            configuredCameraUrls = data.cameras;
+            updateSessionInfo(data);
+            await initializeCameraSystem(data.cameras);
+            await loadRegisteredStudents(moduleId);
+            toggleButtons(true);
+            startFaceRecognition();
+            showAlert('Attendance session started successfully!', 'success');
+        } else {
+            alert('Error starting session: ' + data.message);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error starting attendance session: ' + error.message);
+    } finally {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    }
+});
+
+// Stop attendance session
+document.getElementById('stopBtn').addEventListener('click', async function() {
+    if (!currentSessionId) return;
+    
+    try {
+        const button = this;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Stopping...';
+        button.disabled = true;
+        
+        const response = await fetch('/api/stop_attendance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                session_id: currentSessionId
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            currentSessionId = null;
+            configuredCameraUrls = [];
+            registeredStudents = [];
+            recognizedStudents.clear();
+            updateSessionInfo(null);
+            stopAllCameraSystems();
+            resetCameraStatus();
+            clearStudentsList();
+            toggleButtons(false);
+            stopFaceRecognition();
+            showAlert('Attendance session stopped successfully!', 'success');
+        } else {
+            alert('Error stopping session: ' + data.message);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error stopping attendance session');
+    } finally {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    }
+});
+
+// Check for active session
+async function checkActiveSession() {
+    try {
+        const response = await fetch('/api/get_active_session');
+        const data = await response.json();
+        
+        if (data.status === 'active') {
+            currentSessionId = data.session_id;
+            configuredCameraUrls = data.cameras;
+            updateSessionInfo(data);
+            await initializeCameraSystem(data.cameras);
+            
+            // Get module ID from session info and load students
+            const moduleSelect = document.getElementById('module_id');
+            for (let option of moduleSelect.options) {
+                if (option.text.includes(data.module_name)) {
+                    await loadRegisteredStudents(option.value);
+                    break;
+                }
+            }
+            
+            toggleButtons(true);
+            startFaceRecognition();
+        }
+    } catch (error) {
+        console.error('Error checking active session:', error);
+    }
+}
+
+function updateSessionInfo(sessionData) {
+    const sessionInfo = document.getElementById('sessionInfo');
+    
+    if (sessionData) {
+        sessionInfo.innerHTML = `
+            <p><strong>Module:</strong> ${sessionData.module_name}</p>
+            <p><strong>Venue:</strong> ${sessionData.venue_name}</p>
+            <p><strong>Session ID:</strong> ${sessionData.session_id}</p>
+            <p><strong>Status:</strong> <span class="badge bg-success">Active</span></p>
+        `;
+    } else {
+        sessionInfo.innerHTML = '<p class="text-muted">No active session</p>';
+    }
+}
+
+async function loadRegisteredStudents(moduleId) {
+    try {
+        const response = await fetch(`/api/get_module_students?module_id=${moduleId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            registeredStudents = data.students;
+            displayStudentsList();
+            updateStudentCounts();
+        } else {
+            console.error('Error loading students:', data.error);
+        }
+    } catch (error) {
+        console.error('Error loading registered students:', error);
+    }
+}
+
+function displayStudentsList() {
+    const container = document.getElementById('studentsList');
+    
+    if (registeredStudents.length === 0) {
+        container.innerHTML = `
+            <div class="col-12 text-center text-muted">
+                <p>No students registered for this module</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = '';
+    registeredStudents.forEach(student => {
+        const isRecognized = recognizedStudents.has(student.student_number);
+        html += `
+            <div class="col-md-6 col-lg-4 mb-3">
+                <div class="card student-card ${isRecognized ? 'border-success' : ''}">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-1">${student.name} ${student.surname}</h6>
+                                <p class="card-text text-muted small mb-0">${student.student_number}</p>
+                            </div>
+                            <div>
+                                ${isRecognized ? 
+                                    '<span class="badge bg-success"><i class="fas fa-check"></i> Present</span>' : 
+                                    '<span class="badge bg-secondary">Absent</span>'
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function updateStudentCounts() {
+    const recognizedCount = recognizedStudents.size;
+    const totalCount = registeredStudents.length;
+    
+    document.getElementById('recognizedCount').textContent = recognizedCount;
+    document.getElementById('totalStudents').textContent = totalCount;
+}
+
+function markStudentAsRecognized(studentNumber, studentName) {
+    if (!recognizedStudents.has(studentNumber)) {
+        recognizedStudents.add(studentNumber);
+        displayStudentsList();
+        updateStudentCounts();
+        updateRecentRecognitions(studentName);
+    }
+}
+
+function updateRecentRecognitions(studentName) {
+    const container = document.getElementById('recognizedStudents');
+    
+    if (container.querySelector('.text-muted')) {
+        container.innerHTML = '';
+    }
+    
+    const alertDiv = document.createElement('div');
+    alertDiv.className = 'alert alert-success py-2 mb-2';
+    alertDiv.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-user-check"></i> ${studentName}</span>
+            <small>${new Date().toLocaleTimeString()}</small>
+        </div>
+    `;
+    
+    container.prepend(alertDiv);
+    
+    // Limit to 10 recent recognitions
+    const alerts = container.querySelectorAll('.alert');
+    if (alerts.length > 10) {
+        alerts[alerts.length - 1].remove();
+    }
+}
+
+async function initializeCameraSystem(cameraUrls) {
+    console.log('Initializing camera system with URLs:', cameraUrls);
+    
+    stopAllCameraSystems();
+    activeCameras.clear();
+    resetCameraStatus();
+    
+    configuredCameraUrls = cameraUrls;
+    
+    for (let i = 0; i < cameraUrls.length; i++) {
+        const url = cameraUrls[i];
+        if (url && url.trim() !== '') {
+            setupCameraWithRetry(url, i);
+        }
+    }
+    
+    startCameraMonitoring();
+}
+
+function resetCameraStatus() {
+    document.getElementById('camera1Status').className = 'badge bg-secondary';
+    document.getElementById('camera1Status').textContent = 'Offline';
+    document.getElementById('camera2Status').className = 'badge bg-secondary';
+    document.getElementById('camera2Status').textContent = 'Offline';
+    document.getElementById('camera3Status').className = 'badge bg-secondary';
+    document.getElementById('camera3Status').textContent = 'Offline';
+}
+
+function updateCameraStatus(index, isOnline) {
+    const statusElement = document.getElementById(`camera${index + 1}Status`);
+    if (statusElement) {
+        statusElement.className = isOnline ? 'badge bg-success' : 'badge bg-danger';
+        statusElement.textContent = isOnline ? 'Online' : 'Offline';
+    }
+}
+
+async function setupCameraWithRetry(cameraUrl, index, retryCount = 0) {
+    const maxRetries = 3;
+    
+    try {
+        await setupSingleCamera(cameraUrl, index);
+        console.log(`Camera ${index + 1} connected successfully`);
+        updateCameraStatus(index, true);
+    } catch (error) {
+        console.warn(`Camera ${index + 1} setup failed (attempt ${retryCount + 1}/${maxRetries}):`, error.message);
+        updateCameraStatus(index, false);
+        
+        if (retryCount < maxRetries) {
+            const delay = Math.min(1000 * (retryCount + 1), 5000);
+            setTimeout(() => {
+                if (currentSessionId) {
+                    setupCameraWithRetry(cameraUrl, index, retryCount + 1);
+                }
+            }, delay);
+        }
+    }
+}
+
+async function setupSingleCamera(cameraUrl, index) {
+    try {
+        if (cameraUrl === '0' || cameraUrl === '1' || cameraUrl === '2') {
+            await setupLocalCamera(cameraUrl, index);
+        } else if (cameraUrl.startsWith('http')) {
+            await setupIPCamera(cameraUrl, index);
+        } else if (cameraUrl.startsWith('rtsp')) {
+            await setupRTSPCamera(cameraUrl, index);
+        } else {
+            throw new Error('Invalid camera URL format');
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+async function setupLocalCamera(cameraUrl, index) {
+    try {
+        const constraints = {
+            video: {
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        };
+
+        if (cameraUrl === '0' || cameraUrl === '1' || cameraUrl === '2') {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = devices.filter(device => device.kind === 'videoinput');
+            
+            if (videoDevices.length === 0) {
+                throw new Error('No cameras found');
+            }
+            
+            const cameraIndex = parseInt(cameraUrl);
+            if (cameraIndex >= videoDevices.length) {
+                throw new Error(`Camera ${cameraUrl} not available`);
+            }
+            
+            constraints.video.deviceId = { exact: videoDevices[cameraIndex].deviceId };
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        
+        cameraStreams.push(stream);
+        activeCameras.set(index, { type: 'local', stream: stream });
+        
+        // Start RTSP processing for local cameras too
+        startRTSPProcessing(index, 'local');
+        
+    } catch (error) {
+        let errorMessage = 'Camera error: ' + error.message;
+        if (error.name === 'NotAllowedError') {
+            errorMessage = 'Camera permission denied';
+        } else if (error.name === 'NotFoundError') {
+            errorMessage = 'Camera not found';
+        }
+        throw new Error(errorMessage);
+    }
+}
+
+async function setupIPCamera(cameraUrl, index) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        let timeoutId;
+        
+        img.onload = () => {
+            clearTimeout(timeoutId);
+            console.log(`IP Camera ${index + 1} loaded successfully`);
+            activeCameras.set(index, { type: 'ip', url: cameraUrl });
+            
+            // Start processing for IP cameras
+            startRTSPProcessing(index, cameraUrl);
+            resolve();
+        };
+        
+        img.onerror = () => {
+            clearTimeout(timeoutId);
+            console.error(`IP Camera ${index + 1} failed to load`);
+            reject(new Error('IP camera not accessible'));
+        };
+        
+        timeoutId = setTimeout(() => {
+            reject(new Error('IP camera timeout'));
+        }, 10000);
+        
+        const timestamp = Date.now();
+        const separator = cameraUrl.includes('?') ? '&' : '?';
+        img.src = `${cameraUrl}${separator}t=${timestamp}&cache=bust`;
+    });
+}
+
+async function setupRTSPCamera(rtspUrl, index) {
+    return new Promise((resolve, reject) => {
+        console.log(`Setting up RTSP camera ${index + 1}: ${rtspUrl}`);
+        
+        activeCameras.set(index, { type: 'rtsp', url: rtspUrl });
+        
+        // Start RTSP processing interval
+        startRTSPProcessing(index, rtspUrl);
+        
+        resolve();
+    });
+}
+
+function startRTSPProcessing(cameraIndex, cameraUrl) {
+    // Clear any existing interval
+    if (rtspProcessingIntervals[cameraIndex]) {
+        clearInterval(rtspProcessingIntervals[cameraIndex]);
+    }
+    
+    // Start processing frames every 3 seconds
+    rtspProcessingIntervals[cameraIndex] = setInterval(async () => {
+        if (!currentSessionId || processing) return;
+        
+        try {
+            if (cameraUrl === 'local') {
+                await processLocalCameraFrame(cameraIndex);
+            } else if (cameraUrl.startsWith('http')) {
+                await processIPCameraFrame(cameraUrl, cameraIndex);
+            } else if (cameraUrl.startsWith('rtsp')) {
+                await processRTSPCameraFrame(cameraUrl, cameraIndex);
+            }
+        } catch (error) {
+            console.error(`Camera ${cameraIndex} processing error:`, error);
+        }
+    }, 3000);
+}
+
+async function processLocalCameraFrame(cameraIndex) {
+    const cameraInfo = activeCameras.get(cameraIndex);
+    if (!cameraInfo || !cameraInfo.stream) return;
+    
+    try {
+        const video = document.createElement('video');
+        video.srcObject = cameraInfo.stream;
+        await video.play();
+        
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        await processFrameForRecognition(canvas, cameraIndex);
+        
+    } catch (error) {
+        console.error(`Local camera ${cameraIndex} processing error:`, error);
+    }
+}
+
+async function processIPCameraFrame(cameraUrl, cameraIndex) {
+    try {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        
+        await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            const timestamp = Date.now();
+            const separator = cameraUrl.includes('?') ? '&' : '?';
+            img.src = `${cameraUrl}${separator}t=${timestamp}&cache=bust`;
+        });
+        
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        await processFrameForRecognition(canvas, cameraIndex);
+        
+    } catch (error) {
+        console.error(`IP camera ${cameraIndex} processing error:`, error);
+    }
+}
+
+async function processRTSPCameraFrame(rtspUrl, cameraIndex) {
+    try {
+        const response = await fetch('/api/recognize_face_rtsp', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                rtsp_url: rtspUrl,
+                session_id: currentSessionId,
+                module_id: document.getElementById('module_id').value,
+                camera_index: cameraIndex
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.error) {
+            console.error(`RTSP recognition error: ${data.error}`);
+            return;
+        }
+        
+        if (data.faces && data.faces.length > 0) {
+            await processRecognizedFaces(data.faces);
+        }
+    } catch (error) {
+        console.error(`RTSP camera ${cameraIndex} processing error:`, error);
+    }
+}
+
+async function processFrameForRecognition(canvas, cameraIndex) {
+    try {
+        const blob = await new Promise((resolve) => {
+            canvas.toBlob(resolve, 'image/jpeg', 0.8);
+        });
+
+        if (!blob) {
+            console.error('Failed to create blob from canvas');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('image', blob, 'frame.jpg');
+        formData.append('session_id', currentSessionId);
+        formData.append('module_id', document.getElementById('module_id').value);
+        
+        const response = await fetch('/api/recognize_face', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        if (data.error) {
+            console.error('Face recognition API error:', data.error);
+            return;
+        }
+        
+        if (data.faces && data.faces.length > 0) {
+            await processRecognizedFaces(data.faces);
+        }
+    } catch (error) {
+        console.error('Error processing frame for recognition:', error);
+    }
+}
+
+async function processRecognizedFaces(faces) {
+    const recognized = faces.filter(face => 
+        face.name !== 'Unknown' && 
+        face.name !== 'Not Registered' &&
+        !face.already_marked &&
+        face.is_registered
+    );
+    
+    if (recognized.length > 0) {
+        for (const face of recognized) {
+            if (!face.already_marked) {
+                await markStudentAttendance(face);
+            }
+        }
+    }
+}
+
+async function markStudentAttendance(face) {
+    if (!currentSessionId || face.already_marked) return;
+    
+    try {
+        const response = await fetch('/api/mark_attendance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                student_number: face.student_number,
+                session_id: currentSessionId,
+                module_id: document.getElementById('module_id').value
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            console.log(`✅ Attendance marked for ${face.name} ${face.surname}`);
+            markStudentAsRecognized(face.student_number, `${face.name} ${face.surname}`);
+            showAlert(`Attendance marked for ${face.name} ${face.surname}`, 'success');
+        } else if (result.status === 'info') {
+            console.log(`ℹ️ Attendance already marked: ${face.name} ${face.surname}`);
+            markStudentAsRecognized(face.student_number, `${face.name} ${face.surname}`);
+        } else {
+            console.log(`❌ Failed to mark attendance: ${face.name} - ${result.message}`);
+        }
+    } catch (error) {
+        console.error('Error marking attendance:', error);
+    }
+}
+
+function removeCamera(index) {
+    const cameraInfo = activeCameras.get(index);
+    if (cameraInfo) {
+        if (cameraInfo.type === 'local' && cameraInfo.stream) {
+            cameraInfo.stream.getTracks().forEach(track => track.stop());
+            const streamIndex = cameraStreams.indexOf(cameraInfo.stream);
+            if (streamIndex > -1) {
+                cameraStreams.splice(streamIndex, 1);
+            }
+        }
+        
+        // Clear processing interval
+        if (rtspProcessingIntervals[index]) {
+            clearInterval(rtspProcessingIntervals[index]);
+            delete rtspProcessingIntervals[index];
+        }
+    }
+    
+    activeCameras.delete(index);
+    updateCameraStatus(index, false);
+    
+    if (currentSessionId && configuredCameraUrls[index]) {
+        setTimeout(() => {
+            if (currentSessionId && !activeCameras.has(index)) {
+                console.log(`Retrying camera ${index + 1} after disconnection`);
+                setupCameraWithRetry(configuredCameraUrls[index], index);
+            }
+        }, 10000);
+    }
+}
+
+function startCameraMonitoring() {
+    Object.values(cameraCheckIntervals).forEach(interval => clearInterval(interval));
+    cameraCheckIntervals = {};
+    
+    configuredCameraUrls.forEach((url, index) => {
+        if (url && url.trim() !== '' && !activeCameras.has(index)) {
+            cameraCheckIntervals[index] = setInterval(() => {
+                if (currentSessionId && !activeCameras.has(index)) {
+                    console.log(`Background check: Trying to connect camera ${index + 1}`);
+                    setupCameraWithRetry(url, index);
+                }
+            }, 15000);
+        }
+    });
+}
+
+function stopAllCameraSystems() {
+    // Stop local camera streams
+    cameraStreams.forEach(stream => {
+        stream.getTracks().forEach(track => track.stop());
+    });
+    cameraStreams = [];
+    
+    // Clear camera check intervals
+    Object.values(cameraCheckIntervals).forEach(interval => clearInterval(interval));
+    cameraCheckIntervals = {};
+    
+    // Clear processing intervals
+    Object.values(rtspProcessingIntervals).forEach(interval => clearInterval(interval));
+    rtspProcessingIntervals = {};
+    
+    // Stop all active cameras
+    activeCameras.forEach((cameraInfo, index) => {
+        if (cameraInfo.type === 'local' && cameraInfo.stream) {
+            cameraInfo.stream.getTracks().forEach(track => track.stop());
+        }
+    });
+    activeCameras.clear();
+}
+
+function clearStudentsList() {
+    const container = document.getElementById('studentsList');
+    container.innerHTML = `
+        <div class="col-12 text-center text-muted">
+            <p>Start an attendance session to view registered students</p>
+        </div>
+    `;
+    document.getElementById('recognizedCount').textContent = '0';
+    document.getElementById('totalStudents').textContent = '0';
+    
+    const recognizedContainer = document.getElementById('recognizedStudents');
+    recognizedContainer.innerHTML = '<p class="text-muted">No students recognized yet</p>';
+}
+
+function toggleButtons(sessionActive) {
+    document.getElementById('startBtn').disabled = sessionActive;
+    document.getElementById('stopBtn').disabled = !sessionActive;
+}
+
+function showAlert(message, type = 'info') {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.querySelector('.container-fluid').insertBefore(alertDiv, document.querySelector('.container-fluid').firstChild);
+    
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+
+// Face recognition functions
+let recognitionInterval;
+
+function startFaceRecognition() {
+    recognitionInterval = setInterval(processFaceRecognition, 3000);
+    console.log('Face recognition started');
+}
+
+function stopFaceRecognition() {
+    if (recognitionInterval) {
+        clearInterval(recognitionInterval);
+        recognitionInterval = null;
+        console.log('Face recognition stopped');
+    }
+}
+
+async function processFaceRecognition() {
+    if (!currentSessionId || processing) return;
+    
+    processing = true;
+    
+    try {
+        // Processing is now handled by individual camera intervals
+        // This function is kept for backward compatibility
+    } catch (error) {
+        console.error('Face recognition processing error:', error);
+    } finally {
+        processing = false;
+    }
+}
+</script>
+
+<style>
+.student-card {
+    transition: all 0.3s ease;
+}
+
+.student-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.student-card.border-success {
+    border: 2px solid #198754;
+    background-color: #f8fff9;
+}
+
+#recognizedStudents .alert {
+    margin-bottom: 0.5rem;
+}
+
+.camera-status {
+    font-size: 0.9rem;
+}
+</style>
+{% endblock %}

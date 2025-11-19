@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Module - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-book"></i> Edit Module</h2>
+        
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('edit_module', module_id=module[0]) }}">
+                    <div class="mb-3">
+                        <label class="form-label">Module Name</label>
+                        <input type="text" class="form-control" name="name" value="{{ module[1] }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Module Code</label>
+                        <input type="text" class="form-control" value="{{ module[2] }}" readonly>
+                        <div class="form-text">Module code cannot be changed</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Required DP Percentage</label>
+                        <input type="number" class="form-control" name="dp_percentage" min="1" max="100" 
+                               value="{{ module[3] }}" required>
+                        <div class="form-text">Minimum DP percentage required to pass</div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('add_module') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left"></i> Back to Modules
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Update Module
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Module Information</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Module ID:</strong> {{ module[0] }}</p>
+                <p><strong>Created:</strong> 
+                    {% if module[4] and module[4] is not string and module[4] is not number %}
+                        {{ module[4].strftime('%Y-%m-%d') }}
+                    {% else %}
+                        {{ module[4] or 'Unknown' }}
+                    {% endif %}
+                </p>
+                <p><strong>Last Updated:</strong> 
+                    {% if module[5] and module[5] is not string and module[5] is not number and module[5] is not boolean %}
+                        {{ module[5].strftime('%Y-%m-%d %H:%M') }}
+                    {% else %}
+                        {{ 'Never' }}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

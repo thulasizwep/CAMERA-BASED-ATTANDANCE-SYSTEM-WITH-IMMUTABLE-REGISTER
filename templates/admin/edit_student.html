@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Student - UKZN EECE Attendance{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h2 class="mb-4"><i class="fas fa-user-edit"></i> Edit Student</h2>
+        
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">First Name</label>
+                                <input type="text" class="form-control" name="name" value="{{ student[1] }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Surname</label>
+                                <input type="text" class="form-control" name="surname" value="{{ student[2] }}" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Student Number</label>
+                        <input type="text" class="form-control" value="{{ student[3] }}" readonly>
+                        <div class="form-text">Student number cannot be changed</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" name="email" value="{{ student[4] }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Select Modules</label>
+                        <div class="module-checkboxes">
+                            {% for module in modules %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="modules" value="{{ module[0] }}" 
+                                       id="module{{ module[0] }}" {% if module[0] in student_modules %}checked{% endif %}>
+                                <label class="form-check-label" for="module{{ module[0] }}">
+                                    {{ module[1] }} ({{ module[2] }}) - Required DP: {{ module[3] }}%
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('add_student') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left"></i> Back to Students
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Update Student
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Student Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Student ID:</strong> {{ student[0] }}</p>
+                        <p><strong>Status:</strong> 
+                            {% if student[6] %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Trained:</strong> 
+                            {% if student[5] %}
+                            <span class="badge bg-success">Yes</span>
+                            {% else %}
+                            <span class="badge bg-warning">No</span>
+                            {% endif %}
+                        </p>
+                        <p><strong>Registered:</strong> {{ student[7].strftime('%Y-%m-%d') if student[7] }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
